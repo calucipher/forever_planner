@@ -33,8 +33,11 @@ local function build(panel)
     local classBtn = Theme.Button(panel, L["Classe"], 54, 24, function() selected = "__class"; api.Refresh() end)
     classBtn:SetPoint("LEFT", bags, "RIGHT", 6, 0)
     -- Spec 015: escolhe as armas que você usa e vai ao treinador.
+    -- Spec 069, R5: as melhores quests em grupo da zona.
+    local groupBtn = Theme.Button(panel, L["Grupo"], 54, 24, function() selected = "__group"; api.Refresh() end)
+    groupBtn:SetPoint("LEFT", classBtn, "RIGHT", 6, 0)
     local train = Theme.Button(panel, L["Armas"], 56, 24, function() ns.QuickMenu.ShowWeapons() end)
-    train:SetPoint("LEFT", classBtn, "RIGHT", 6, 0)
+    train:SetPoint("LEFT", groupBtn, "RIGHT", 6, 0)
     train:HookScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
         GameTooltip:AddLine(L["Escolha as armas que você usa e aponte a seta para o treinador de cada uma"], 1, 1, 1, true)
@@ -272,6 +275,17 @@ local function build(panel)
             return
         end
         hideBagRows(1)
+        if selected == "__group" then -- spec 069, R5
+            local lines = { L["|cFFB38CFFMelhores em grupo|r  ·  quests da zona que só valem em grupo"]
+                .. (ns.Guide.GroupMode() and ("  ·  |cFF73E65A" .. L["modo grupo ligado: a rota já inclui estas"] .. "|r") or "") }
+            for _, e in ipairs(ns.Guide.GroupBest()) do
+                lines[#lines + 1] = string.format("%s  |cFF888888%s · %s XP|r", e.name, L[e.reason], Util.FormatInt(e.xp))
+            end
+            if #lines == 1 then lines[2] = L["|cFF888888nenhuma quest de grupo nesta zona.|r"] end
+            detail:SetText(table.concat(lines, "\n"))
+            scroll.child:SetHeight(detail:GetStringHeight() + 10)
+            return
+        end
         if selected == "__class" then
             local lines = { L["|cFFB38CFFQuests de classe|r  ·  clique em Seguir este hub para ir à melhor"] }
             for _, e in ipairs(ns.ClassGuide.List()) do

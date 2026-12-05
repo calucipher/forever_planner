@@ -78,6 +78,13 @@ function Gps.PlanRoad(player, target, graph, opts, canJump)
     return path
 end
 
+-- Spec 050, R6 (emenda de 30/11/2026, visto no jogo: em Malaka'jin, "6002 yd pelo caminho" para o Ziz, a
+-- 1.332 jd em linha reta; o caminho fora calculado de outro lugar, antes de um voo). A rota está velha
+-- quando o jogador está longe de onde ela começou e o que falta passa de 2 vezes a reta mais 200 jd.
+function Gps.RouteStale(left, straight, fromStart)
+    return left ~= nil and straight ~= nil and fromStart ~= nil and fromStart > 300 and left > 2 * straight + 200
+end
+
 -- Spec 034, R8b: o fim da estrada até o destino precisa ir pela malha? Ponto de saída ou nil.
 -- Só quando o acesso passa de minYd e clear(ax, ay, bx, by) diz que a reta não passa; sem clear, nil.
 function Gps.TailNeeded(path, dest, clear, minYd)
@@ -688,6 +695,9 @@ function Gps.UpdateArrow(f)
         elseif not aim or off > ROAD.offRoute then
             Gps.road = nil
             ns.FP.Debug(string.format("gps: fora da estrada (%d yd)", off or -1))
+        elseif Gps.RouteStale(left, span({ x = px, y = py }, road.dest), span({ x = px, y = py }, road.route[1])) then
+            Gps.road = nil -- spec 050, R6: rota velha, o ticker refaz daqui
+            ns.FP.Debug(string.format("gps: estrada velha descartada (%d yd pela rota)", left))
         elseif left > 1 then
             aimX, aimY = aim.x, aim.y
             distText = string.format(L["%d yd pela estrada"], left)
@@ -702,6 +712,9 @@ function Gps.UpdateArrow(f)
         if not okAim or not aim or off > NAV.offRoute then
             Gps.nav = nil
             ns.FP.Debug(string.format("gps: fora do caminho (%s)", okAim and tostring(off and math.floor(off)) or tostring(aim)))
+        elseif Gps.RouteStale(left, span({ x = px, y = py }, nav.dest), span({ x = px, y = py }, nav.route[1])) then
+            Gps.nav = nil -- spec 050, R6: caminho velho, o ticker refaz daqui
+            ns.FP.Debug(string.format("gps: caminho velho descartado (%d yd pela rota)", left))
         elseif left > 1 then
             aimX, aimY = aim.x, aim.y
             distText = string.format(L["%d yd pelo caminho"], left)

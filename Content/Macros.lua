@@ -79,10 +79,11 @@ Macros.classes = {
         -- Terceira emenda de 15/11/2026 (spec 003, R2 e R10): o ritmo tradicional. Sem varinha e sem
         -- "null": depois dos 2 Shadow Bolts a sequência recomeça (o Agony ainda pode estar no alvo). A varinha fica
         -- na FP Varinha. A FP Burst saiu: ficou igual a esta.
-        { name = "FP Rotacao", cat = "Leveling", requires = "shadowBolt",
+        -- Emendas de 03/12/2026: só os DoTs, Siphon Life, Agony e Corruption (sem Immolate e sem Shadow Bolt).
+        { name = "FP Rotacao", cat = "Leveling", requires = "corruption",
           lines = { TIP, AUTO, { "raw", "/petattack" },
-              { "seq", { "agony", "corruption", "immolate", "siphon", "shadowBolt", "shadowBolt" } } },
-          desc = K("Spam: pet ataca, Agony, Corruption, Immolate, Siphon Life, 2 Shadow Bolts e recomeça.") },
+              { "seq", { "siphon", "agony", "corruption" } } },
+          desc = K("Spam: pet ataca, Siphon Life, Agony e Corruption, e recomeça.") },
         { name = "FP Tap", cat = "Leveling", requires = "lifeTap", noRepeat = true,
           lines = { { "tip", "lifeTap" }, { "cast", "lifeTap" } },
           desc = K("Life Tap: vida vira mana. Use com vida alta; recupere a vida com Drain Life.") },

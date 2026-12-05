@@ -21,22 +21,26 @@ local function trailLines(out, title, empty, tr)
     for i, st in ipairs(tr.steps) do
         for j, z in ipairs(st.zones) do
             local name = G.AreaName(z.zone)
-            local mark = z.zone == here and " |cFF73E65A(você está aqui)|r" or ""
-            local trip = z.plan and (ns.Travel.Describe(z.plan) .. " " .. LG.EstLabel(z.plan)) or L["viagem ?"]
+            local isHere = z.zone == here -- spec 070, R3: a zona atual não mostra viagem
+            local mark = isHere and " |cFF73E65A(você está aqui)|r" or ""
+            local trip = isHere and "" or z.plan and (ns.Travel.Describe(z.plan) .. " " .. LG.EstLabel(z.plan)) or L["viagem ?"]
             local fp = z.red > 0 and string.format(" · |cFFFF5555%d ponto(s) de voo a abrir|r", z.red) or ""
             local lead = j == 1 and string.format("  %d. ", i) or L["      ou "]
             local tip = { name, string.format(L["faixa %s · %d quests da sua facção nesta faixa (est.)"],
-                ns.Zones.FormatRange(z.lo, z.hi), z.quests), L["Viagem: "] .. trip }
-            if z.plan then
+                ns.Zones.FormatRange(z.lo, z.hi), z.quests), isHere and L["Você está nesta zona."] or (L["Viagem: "] .. trip) }
+            if z.plan and not isHere then
                 for _, s in ipairs(z.plan.steps) do
                     tip[#tip + 1] = string.format(L["· %s%s ~%d min"], s.kind, s.label and (" " .. s.label) or "", minutes(s.seconds))
                 end
             end
             if j > 1 then tip[#tip + 1] = L["Alternativa da mesma etapa: viagem maior que a da recomendada."] end
-            out[#out + 1] = { text = string.format(L["%s%s  %s  |cFF888888%d quests · %s|r%s%s"], lead, name,
-                ns.Zones.RangeLabel(z.lo, z.hi, tr.level), z.quests, trip, fp, mark),
+            local text = isHere and string.format(L["%s%s  %s  |cFF888888%d quests|r%s%s"], lead, name,
+                ns.Zones.RangeLabel(z.lo, z.hi, tr.level), z.quests, fp, mark)
+                or string.format(L["%s%s  %s  |cFF888888%d quests · %s|r%s%s"], lead, name,
+                ns.Zones.RangeLabel(z.lo, z.hi, tr.level), z.quests, trip, fp, mark)
+            out[#out + 1] = { text = text,
                 action = function() LG.FollowTrip({ zone = z.zone, plan = z.plan or { seconds = 0, steps = {} }, dest = z.dest }) end,
-                tip = tip, hint = L["Clique: seta no primeiro trecho da viagem"] }
+                tip = tip, hint = isHere and L["Clique: seguir a rota desta zona"] or L["Clique: seta no primeiro trecho da viagem"] }
         end
     end
     if tr.hearth then

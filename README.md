@@ -65,6 +65,7 @@ Para atualizar à mão, apague a pasta `ForeverPlanner` antiga e extraia o zip n
 | `/fp diario on\|off\|limpar` | Liga, desliga ou apaga o diário (veja Limitações) |
 | `/fp debug` | Liga/desliga o modo debug: registra as decisões do guia (gravado no disco no `/reload` ou logout). `/fp debug chat` mostra no chat também |
 | `/fp diag` | Retrato do estado do guia no chat e no registro |
+| `/fp setaerrada [nota]` | A seta apontou errado? Anota no diário para onde ela aponta, o que você segue e a sua nota, para o problema ser corrigido |
 | `/fp auto` | Liga ou desliga o auto accept e o auto turn-in (padrão: ligado) |
 | `/fp guia` | GPS segue o circuito do melhor hub da zona |
 | `/fp zonas` | As 5 melhores zonas para o seu nível (XP/h, quests, viagem) e o melhor lugar para grind |
@@ -112,6 +113,7 @@ Para atualizar à mão, apague a pasta `ForeverPlanner` antiga e extraia o zip n
 - **Idioma**: português no cliente pt-BR, inglês nos outros (`/fp idioma`).
 - **Mob alto ou área perigosa**: quando o item cai de vários mobs, a seta só vai aos que estão no seu nível; ponto de objetivo cercado de mob bem acima do seu nível sai da rota se houver outro, e quest com o objetivo só em lugar perigoso fica para depois ("área perigosa").
 - **Procurar grupo**: cada grupo mostra as funções que faltam ("falta: Tank, 2 DPS") e os que têm vaga para o seu papel aparecem primeiro.
+- **Seta confiável**: clicar na zona onde você já está (aba Trilha) segue a rota da zona e não abre viagem; quando um clique troca o que você seguia, o chat diz o que saiu.
 - **Caminho a pé**: a seta segue a estrada quando compensa e, sem estrada, o relevo. Pula pequenos buracos entre estradas quando o terreno deixa, e o trecho final até um NPC longe da estrada segue o relevo. Ela evita atravessar zona de nível bem acima do seu e avisa "cuidado" quando não há outro caminho.
 
 ## De onde vêm os dados
@@ -131,7 +133,7 @@ Nada é raspado do Wowhead. Os termos do Wowhead proíbem coleta automatizada, m
 - Os **pesos de atributo são heurísticos**. Não existem pesos oficiais do Forever. Ajuste na aba Builds e calibre o TTK.
 - Os **nomes de API** são da família Mainline 12.1.5. Confira no client live se algum falhar.
 - Os **padrões de tooltip em pt-BR** são melhor esforço. Use `/fp stats` para conferir.
-- Nas **macros**, os IDs de feitiço são os do Classic. Se algum não resolver no Forever, a macro usa o nome em inglês (confira com `/fp macros`). A FP Rotacao não usa a varinha: faz Agony, Corruption, Immolate, Siphon Life e 2 Shadow Bolts e recomeça. Para a varinha, use a FP Varinha.
+- Nas **macros**, os IDs de feitiço são os do Classic. Se algum não resolver no Forever, a macro usa o nome em inglês (confira com `/fp macros`). A FP Rotacao não usa a varinha: faz só os DoTs, Siphon Life (quando tiver o talento), Agony e Corruption, e recomeça. Para a varinha, use a FP Varinha.
 - O planejador não replica as blacklists internas do Questie. Ele exclui eventos sazonais, PvP, quests de profissão e de outras classes, e quests 5+ níveis acima do seu.
 - O **ouro** só entra na conta depois que você vê a recompensa (`goldToXP` padrão = 0).
 - A **taxa de drop** é fixa em 45% (a QuestieDB não traz a taxa). O **XP de mob** usa a fórmula do Classic até a calibração medir o do Forever.

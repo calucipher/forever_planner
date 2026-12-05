@@ -418,6 +418,16 @@ ns.Locale.tables.en = {
     ["Ir para "] = "Go to ",
     ["não achei o ponto do primeiro trecho da viagem."] = "could not find the point of the trip's first leg.",
     ["viagem: "] = "trip: ",
+    ["deixou de seguir: %s."] = "no longer following: %s.",
+    ["a rota anterior"] = "the previous route",
+    ["você já está em %s; a seta continua em %s."] = "you are already in %s; the arrow stays on %s.",
+    ["Você está nesta zona."] = "You are in this zone.",
+    ["Clique: seguir a rota desta zona"] = "Click: follow this zone's route",
+    ["%s%s  %s  |cFF888888%d quests|r%s%s"] = "%s%s  %s  |cFF888888%d quests|r%s%s",
+    ["seta errada anotada no diário; obrigado."] = "wrong arrow noted in the journal; thanks.",
+    ["o diário está desligado; nada foi anotado."] = "the journal is off; nothing was noted.",
+    ["Seta errada"] = "Wrong arrow",
+    ["Anota no diário para onde a seta aponta agora, o que você segue e a sua nota, para corrigir depois (spec 070)"] = "Notes in the journal where the arrow points now, what you follow and your note, to fix it later (spec 070)",
     ["entrega de %s em %s: %s %s; na chegada, use /fp entregar"] = "turn-in of %s in %s: %s %s; when you arrive, use /fp entregar",
     ["entregar "] = "turn in ",
 
@@ -782,6 +792,7 @@ ns.Locale.tables.en = {
     [" com "] = " from ",
     [" a "] = " to ",
     [" · pegue: "] = " · grab: ",
+    ["dá para comprar na AH"] = "can be bought on the AH",
     ["combate"] = "combat",
     ["gear"] = "gear",
     ["Guardar"] = "Keep",
@@ -810,7 +821,7 @@ ns.Locale.tables.en = {
 
     -- Content/Macros.lua
     ["Avançadas"] = "Advanced",
-    ["Spam: pet ataca, Agony, Corruption, Immolate, Siphon Life, 2 Shadow Bolts e recomeça."] = "Spam: pet attacks, Agony, Corruption, Immolate, Siphon Life, 2 Shadow Bolts and starts over.",
+    ["Spam: pet ataca, Siphon Life, Agony e Corruption, e recomeça."] = "Spam: pet attacks, Siphon Life, Agony and Corruption, and starts over.",
     ["Life Tap: vida vira mana. Use com vida alta; recupere a vida com Drain Life."] = "Life Tap: health becomes mana. Use it at high health; get the health back with Drain Life.",
     ["Corruption no mouseover (sem trocar de alvo); sem mouseover, no alvo."] = "Corruption on mouseover (without changing target); without mouseover, on the target.",
     ["Agony (Bane ou Curse) no mouseover; sem mouseover, no alvo."] = "Agony (Bane or Curse) on mouseover; without mouseover, on the target.",
@@ -909,4 +920,19 @@ ns.Locale.tables.en = {
     ["  ·  falta: "] = "  ·  needs: ",
     ["  ·  completo"] = "  ·  full",
     ["(sem vaga de %s)"] = "(no %s slot)",
+
+    -- spec 069
+    ["nenhuma quest de grupo nesta zona."] = "no group quest in this zone.",
+    ["melhores em grupo nesta zona:"] = "best group quests in this zone:",
+    [" (modo grupo ligado)"] = " (group mode on)",
+    ["Melhores em grupo"] = "Best in a group",
+    ["Quests da zona que só valem em grupo: elite, evento, as que te mataram, área perigosa e mobs um pouco altos (spec 069)"] = "Zone quests worth doing only in a group: elite, events, the ones that killed you, dangerous areas and slightly high mobs (spec 069)",
+    ["Modo grupo"] = "Group mode",
+    ["Em grupo, a rota traz elite, evento e área perigosa, e matar conta mais (spec 069)"] = "In a group, the route brings elites, events and dangerous areas, and killing counts more (spec 069)",
+    ["modo grupo:"] = "group mode:",
+    ["|cFFB38CFFMelhores em grupo|r  ·  quests da zona que só valem em grupo"] = "|cFFB38CFFBest in a group|r  ·  zone quests worth doing only in a group",
+    ["modo grupo ligado: a rota já inclui estas"] = "group mode on: the route already includes these",
+    ["|cFF888888nenhuma quest de grupo nesta zona.|r"] = "|cFF888888no group quest in this zone.|r",
+    [" · use: "] = " · use: ",
+    ["Procurar grupo para esta quest: abre o chat com o texto pronto; aperte Enter para mandar."] = "Find a group for this quest: opens chat with the text ready; press Enter to send.",
 }

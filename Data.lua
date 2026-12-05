@@ -603,6 +603,27 @@ local function staticObjectives(q)
         ob.textCount = (#nums == #list) and nums[i] or DEFAULT_COUNT[ob.kind] or 1
     end
 
+    -- Spec 013, R7 (emenda de 30/11/2026, visto no jogo: "Talkin' bout Toxins, Mon" contava 12 mortes de
+    -- "Gnawed Corpse", um cadáver, com XP de mob): na quest "Use o item X...", a seta diz o item; e o item
+    -- que "cai" de alvo sem facção na base (não é criatura de combate) é uma interação por item, sem XP.
+    local useSrc = Q.sourceItemId and Q.sourceItemId(q)
+    local first = (Q.objectivesText(q) or {})[1]
+    if useSrc and useSrc > 0 and type(first) == "string" and first:lower():find("^use ") then
+        local useName = Data.I.name(useSrc)
+        for _, ob in ipairs(list) do
+            if useName then ob.label = (ob.label or "?") .. L[" · use: "] .. useName end
+            local ids = ob.kind == "loot" and ob.key:match("^npcs?:(.+)$")
+            if ids then
+                local unknown = true
+                for id in ids:gmatch("%d+") do
+                    local f = Data.N.factionID(tonumber(id)) or 0
+                    if f ~= 0 and Data.factionTemplate[f] ~= nil then unknown = false end
+                end
+                if unknown then ob.kind, ob.rate, ob.levels, ob.avgLevel, ob.mobs = "object", 1, {}, nil, nil end
+            end
+        end
+    end
+
     -- R30/R31: item exigido que dropa no mundo vira objetivo anterior aos demais.
     local sources = {}
     for _, item in ipairs(Q.requiredSourceItems(q) or {}) do
@@ -618,6 +639,11 @@ local function staticObjectives(q)
         for _, src in ipairs(sources) do ob.after[#ob.after + 1] = src.key end
     end
     for i = #sources, 1, -1 do table.insert(list, 1, sources[i]) end
+    -- Spec 013, R8: nota curada (ex.: "dá para comprar na AH") no título de cada objetivo.
+    local note = ns.QuestNotes and ns.QuestNotes[q]
+    if note then
+        for _, ob in ipairs(list) do ob.label = Util.NotedLabel(ob.label, L[note]) end
+    end
     staticCache[q] = { list = list, elite = elite, dungeon = dungeon }
     return staticCache[q]
 end
@@ -937,6 +963,7 @@ local function chainNext(id)
     end
     return out
 end
+Data.ChainNext = chainNext -- spec 011, R9
 
 -- Passo como o circuito vê uma quest (xp, dinheiro, objetivos, masmorra), com cache por nível.
 local function chainStepInfo(id, lvl)

@@ -33,6 +33,15 @@ ns.QuestFixes = {
     [97326] = { outOfPlan = true },
 }
 
+-- Spec 013, R8: nota curada no título do objetivo, com uma opção que a QuestieDB não traz.
+-- O texto é chave de tradução (K aqui, L onde mostra).
+local K = ns.Locale.K
+ns.QuestNotes = {
+    -- The Lost Pages (Ashenvale): as páginas se compram na casa de leilões (visto no jogo pelo
+    -- jogador, 02/12/2026).
+    [6504] = K("dá para comprar na AH"),
+}
+
 -- Spec 023, R10: quem só recebe livros. Quest entregue só a eles é coleção, não leveling, e sai do
 -- plano (salvo no log). O Owen não ofereceu "Friend of the Library" sem livro (visto no jogo em 11/11/2026).
 ns.OutOfPlanFinishers = {

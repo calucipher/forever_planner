@@ -34,6 +34,16 @@ local CASTER_WEAPONS = {
 
 -- lvl = nível do marco; key = identificador estável; text = o que fazer.
 Classes.WARLOCK = {
+    -- Spec 011, R9 (emenda de 02/12/2026): quest que ensina feitiço de classe -> feitiço. A QuestieDB não
+    -- traz o feitiço da recompensa. IDs das quests e cadeias da QuestieDB (Forever, 02/12/2026); o feitiço
+    -- é o dos marcos abaixo. ESTIMATIVA até conferir no jogo. O Imp vem com a classe: nenhuma quest de Imp.
+    questSpells = {
+        [1471] = 697, [1504] = 697, [1689] = 697,   -- The Binding: Voidwalker (Undead, Orc/Troll, Aliança)
+        [1474] = 712, [1513] = 712, [1739] = 712,   -- The Binding: Succubus (Undead, Orc/Troll, Aliança)
+        [1795] = 691,                               -- The Binding: Felhunter (depois de Tome of the Cabal)
+        [4490] = 5784,                              -- Summon Felsteed
+        [7631] = 23161,                             -- Dreadsteed of Xoroth
+    },
     trainerEvenLevels = true, -- feitiços novos nos níveis pares de 4 a 60 (SpellLevels/SkillLineAbility do cliente, build 1.60.1.70862, 07/11/2026)
     weapons = CASTER_WEAPONS,
     milestones = {

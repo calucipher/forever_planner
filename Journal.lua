@@ -40,6 +40,7 @@ Journal.SCHEMA = {
     death = schema("killer"),
     bind = schema("name"),
     follow = schema("kind", "key", "rate"),
+    arrow_bad = schema("tm", "tx", "ty", "title", "hub", "quest", "zone", "note"), -- spec 070, R5
 }
 -- Teto por tipo (R10), para um total de 60.000; escala com journalMax (padrão 40.000).
 local CAPS = { trail = 24000, mob_seen = 6000, kill = 6000, loot = 4000, quest_progress = 4000 }

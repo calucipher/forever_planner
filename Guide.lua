@@ -183,7 +183,8 @@ local function questInfo(q, level, requires)
     delta = ns.Milestones.EffectiveDelta(delta, trainSkill)
     local bag, bonusXP = D.WantsBag(q) -- spec 010 (R8: dispensada não conta; R9: bônus de XP)
     local weapon = ns.Milestones.IsWeaponUpgrade(ns.ClassGuide.ItemClass(bestItem), delta, trainSkill) -- spec 012
-    local classQuest = (D.Q.requiredClasses(q) or 0) ~= 0
+    -- spec 011, R9: quest de classe cinza só conta se ensina feitiço que falta
+    local classQuest = (D.Q.requiredClasses(q) or 0) ~= 0 and ns.ClassGuide.Matters(q, level)
     local qLevel = D.Q.questLevel(q)
     -- Spec 046, R9: o item só importa para segurar a cinza (R8); fora dela não se calcula.
     local goal = ns.Leveling.IsGrayQuest(qLevel, level) and questGoal(q, level, bestItem, delta) or nil
@@ -216,11 +217,29 @@ function Guide.IsEvent(q)
     return v
 end
 
+-- Spec 069, R1: modo grupo (em grupo e com a chave ligada) e o tamanho do grupo (2 a 5).
+-- R1a (parecer 069): só com algum membro no mesmo mapa (fila de masmorra ou amigo em outra zona não conta).
+function Guide.GroupMode()
+    if ns.FP.db.groupMode == false or not (_G.IsInGroup and _G.IsInGroup()) then return false end
+    local mine = C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+    if not mine then return false end
+    for i = 1, 4 do
+        local u = "party" .. i
+        if _G.UnitExists and _G.UnitExists(u) and C_Map.GetBestMapForUnit(u) == mine then return true end
+    end
+    return false
+end
+function Guide.GroupSize()
+    local n = _G.GetNumGroupMembers and Util.Num(_G.GetNumGroupMembers()) or 1
+    return math.max(1, math.min(5, n or 1))
+end
+
 local function params()
     local db = ns.FP.db
     return {
         ttk = ns.FP.KillSeconds(), downtime = 0, speed = db.runSpeed or 7, threshold = db.threshold or 0.5,
         killCurve = ns.FP.KillCurve(), -- spec 067, R6
+        group = Guide.GroupMode() or nil, groupSize = Guide.GroupSize(), -- spec 069, R1
         levelXP = Util.Num(_G.UnitXPMax and _G.UnitXPMax("player")) or 0,
         upgradePerPoint = db.upgradePerPoint, upgradeCap = db.upgradeCap,
         rested = Util.Num(_G.GetXPExhaustion and _G.GetXPExhaustion()) or 0,
@@ -370,7 +389,7 @@ end
 ------------------------------------------------------------------------------------------
 local cache = { key = nil, at = 0, rows = nil }
 
-function Guide.Invalidate() cache.key, cache.rows = nil, nil end
+function Guide.Invalidate() cache.key, cache.rows = nil, nil; Guide.groupBestCache = {} end
 
 -- Spec 045, R1–R4: parada "abrir ponto de voo" onde o desvio entre as paradas for curto.
 -- Um ponto por vez, o de menor custo primeiro; cada um soma desvio / velocidade + conversa.
@@ -502,6 +521,7 @@ end
 ns.FP.On("QUEST_ACCEPTED", function(q)
     q = tonumber(q)
     if not q or ns.FP.db.groupAsk == false or (ns.FP.db.groupChoice or {})[q] then return end -- spec 058
+    if Guide.GroupMode() and groupKindOf(q) ~= "masmorra" then return end -- spec 069, R2a: em grupo, não pergunta
     groupQueue[#groupQueue + 1] = q
     ns.FP.AfterCombat("askGroup", function() C_Timer.After(1, function() askNext() end) end)
 end)
@@ -510,7 +530,8 @@ end)
 -- Parecer 057-058: no diálogo do NPC, o último ranking (mesmo vencido); só recalcula sem nenhum e fora de combate.
 local function rowsForPlan()
     local p = ns.Planner.PlayerPoint()
-    local key = p and p.mapID and (tostring(Guide.ZoneMap(p.mapID)) .. ":" .. UnitLevel("player"))
+    local key = p and p.mapID and (tostring(Guide.ZoneMap(p.mapID)) .. ":" .. UnitLevel("player")
+        .. (Guide.GroupMode() and ":grupo" or "")) -- parecer 069: a mesma chave do Rank
     if cache.rows and cache.key == key then return cache.rows end -- parecer: só o da zona e do nível atuais
     if InCombatLockdown() then return {} end
     local ok, rows = pcall(Guide.Rank)
@@ -685,7 +706,7 @@ function Guide.Rank(mapID)
     local level = UnitLevel("player")
     local player = ns.Planner.PlayerPoint() or { mapID = mapID }
     mapID = mapID or Guide.ZoneMap(player.mapID)
-    local key = mapID .. ":" .. level
+    local key = mapID .. ":" .. level .. (Guide.GroupMode() and ":grupo" or "") -- spec 069, R1
     local now = _G.GetTime and _G.GetTime() or 0
     if cache.key == key and cache.rows and now - cache.at < CACHE_SECONDS then return cache.rows end
 
@@ -694,6 +715,53 @@ function Guide.Rank(mapID)
     cache.key, cache.at, cache.rows = key, now, rows
     ns.FP.Debug(string.format("rank mapa=%s nível=%d hubs=%d falhas=%d", tostring(mapID), level, #rows, failures.count))
     return rows
+end
+
+-- Spec 069, R4: quests do mapa que só valem em grupo (no ranking sozinho, fora por elite, evento,
+-- te matou, área perigosa ou mobs altos até 2 acima da tolerância), as de maior XP primeiro.
+local GROUP_REASONS = { elite = true, evento = true, ["te matou"] = true, ["área perigosa"] = true, ["mobs altos"] = true }
+Guide.groupBestCache = {} -- parecer 069: por mapa e nível, 30 s; em combate, o último
+function Guide.GroupBest(mapID)
+    local D = ns.Data
+    if not D.Q then return {} end
+    local player = ns.Planner.PlayerPoint() or { mapID = mapID }
+    mapID = mapID or Guide.ZoneMap(player.mapID)
+    local level = UnitLevel("player")
+    local ckey, now = tostring(mapID) .. ":" .. level, _G.GetTime and _G.GetTime() or 0
+    local hit = Guide.groupBestCache[ckey]
+    if hit and (now - hit.at < 30 or InCombatLockdown()) then return hit.list end
+    if InCombatLockdown() then return {} end
+    local choice = ns.FP.db.groupChoice or {}
+    local saved = ns.FP.db.groupMode
+    ns.FP.db.groupMode = false -- o ranking sozinho diz o que ficou de fora
+    local ok, rows = pcall(Guide.RankMap, mapID, player, level)
+    ns.FP.db.groupMode = saved
+    if not ok then return {} end
+    local tol = (ns.FP.MobTolerance and ns.FP.MobTolerance() or ns.Leveling.MAX_MOB_ABOVE) + ns.Leveling.GROUP_MOB_EXTRA
+    local out, seen = {}, {}
+    for _, r in ipairs(rows) do
+        for _, a in ipairs(r.circuit.aside) do
+            local ok2 = GROUP_REASONS[a.reason] and not seen[a.id] and choice[a.id] ~= "pular" -- parecer 069
+            if ok2 and a.reason == "mobs altos" then ok2 = a.backAt and a.backAt <= level + ns.Leveling.GROUP_MOB_EXTRA end
+            if ok2 and not (D.Q.zoneOrSort(a.id) and D.dungeons[D.Q.zoneOrSort(a.id)]) then
+                seen[a.id] = true
+                out[#out + 1] = { id = a.id, name = D.Q.name(a.id) or tostring(a.id), reason = a.reason,
+                    xp = (D.QuestXP(a.id, level)) or 0 }
+            end
+        end
+    end
+    table.sort(out, function(x, y) if x.xp ~= y.xp then return x.xp > y.xp end return x.id < y.id end)
+    Guide.groupBestCache[ckey] = { at = now, list = out }
+    return out, tol
+end
+
+function Guide.PrintGroupBest()
+    local list = Guide.GroupBest()
+    if #list == 0 then ns.FP.Print(L["nenhuma quest de grupo nesta zona."]); return end
+    ns.FP.Print(L["melhores em grupo nesta zona:"] .. (Guide.GroupMode() and L[" (modo grupo ligado)"] or ""))
+    for _, e in ipairs(list) do
+        ns.FP.Print(string.format("  %s · %s · %s XP", e.name, L[e.reason], Util.FormatInt(e.xp)))
+    end
 end
 
 function Guide.Find(key)
@@ -775,13 +843,22 @@ function Guide.Step()
                 if point and visited[point] then
                     point = ns.Leveling.NextPoint(s.points, point, visited, ns.Planner.Distance)
                 end
+                -- R13a (emenda de 30/11/2026, visto no jogo: em "Talkin' bout Toxins, Mon" a seta ficou no
+                -- ponto perto do platô enquanto o jogador coletava em Gloomrise): o objetivo avançou, então
+                -- onde o jogador está serve; o ponto passa a ser o mais perto dele.
+                if ns.Leveling.Progressed(cur.left, (s.kills or 0) + (s.objects or 0)) then
+                    local me = ns.Planner.PlayerPoint()
+                    point = me and ns.Leveling.NearestPointTo(s.points, me, ns.Planner.Distance) or point
+                    visited = {}
+                end
                 break
             end
         end
     end
     point = point or stop.point
     Guide.current = { id = stopID(stop), point = point, visited = visited,
-        quests = stop.kind == "objetivo" and stop.quests or nil } -- spec 067, R5
+        quests = stop.kind == "objetivo" and stop.quests or nil, -- spec 067, R5
+        left = stop.kind == "objetivo" and ((stop.kills or 0) + (stop.objects or 0)) or nil } -- spec 006, R13a
     ns.FP.Debug(string.format("step hub=%s parada=%s ponto=%.1f,%.1f paradas=%d mantida=%s",
         g.hub, Guide.current.id, point.x or -1, point.y or -1, #stops, tostring(cur ~= nil and cur.id == Guide.current.id)))
     ns.Gps.SetTarget(point.mapID, point.x, point.y, stopLabel(stop, row.circuit.names, point))
@@ -809,7 +886,7 @@ function Guide.Follow(key)
     -- Spec 008, R5: congela os satélites escolhidos agora até o hub acabar.
     Guide.Invalidate()
     local row = Guide.Find(key)
-    if row then ns.FP.db.guide.satellites = row.circuit.satellites end
+    if row then ns.FP.db.guide.satellites, ns.FP.db.guide.name = row.circuit.satellites, row.name end -- spec 070, R4: o nome
     local nsat = 0
     for _ in pairs(row and row.circuit.satellites or {}) do nsat = nsat + 1 end
     ns.FP.Debug(string.format("follow hub=%s achado=%s satélites=%d", key, tostring(row ~= nil), nsat))
@@ -935,7 +1012,8 @@ function Guide.CleanupList(mapID)
             items[#items + 1] = { id = k.id, name = c.names[k.id], incomplete = true,
                 rate = est.value / math.max(est.seconds, 1), hubRate = hubRate,
                 gray = level - qLevel >= GRAY_LEVELS,
-                classQuest = (D.Q.requiredClasses(k.id) or 0) ~= 0, bagReward = D.WantsBag(k.id),
+                classQuest = (D.Q.requiredClasses(k.id) or 0) ~= 0 and ns.ClassGuide.Matters(k.id, level), -- spec 011, R9
+                bagReward = D.WantsBag(k.id),
                 chainUpgrade = chainUpgrade, chainXP = chainXP, medianXP = D.medianXPByLevel[qLevel],
                 chainRate = chainRateOf(k.id, est, level) } -- spec 039, R7
         end
@@ -1109,15 +1187,22 @@ ns.FP.On("QUEST_DIALOG", function()
     local _, id = Util.EntityFromGUID(guid)
     if not id or not watch.npc or tostring(id) == tostring(watch.npc) then watch.dialog = true end
 end)
-local function absentCheck(id)
+local absentCheck
+local function absentLater(secs, id) -- parecer 059-r3a: erro no timer vai para o log e não some calado
+    C_Timer.After(secs, function()
+        local ok, err = pcall(absentCheck, id)
+        if not ok then ns.FP.LogError(err) end
+    end)
+end
+absentCheck = function(id)
     if not (watch and watch.id == id) then return end
     local cur = Guide.current
     local same = cur and cur.id == id
     local p = ns.Planner.PlayerPoint()
     local d = same and p and ns.Planner.Distance(p, cur.point)
-    local what = ns.Leveling.AbsentDecision({ same = same, dialog = watch.dialog, near = d ~= nil and d <= ABSENT_NEAR,
+    local what = ns.Leveling.AbsentDecision({ same = same, dialog = watch.dialog, near = ns.Leveling.Within(d, ABSENT_NEAR), -- R3a
         combat = _G.UnitAffectingCombat and _G.UnitAffectingCombat("player") })
-    if what == "esperar" then C_Timer.After(10, function() absentCheck(id) end); return end
+    if what == "esperar" then absentLater(10, id); return end
     watch = nil
     if what ~= "dispensar" then return end
     local g = ns.FP.db.guide
@@ -1143,7 +1228,7 @@ function Guide.WatchAbsent(id)
     if watch and watch.id == id then return end -- R3: a primeira chegada vale; não reinicia
     local npc = id:match("^pegar:(%d+)$")
     watch = { id = id, npc = npc and tonumber(npc) or nil, dialog = false }
-    C_Timer.After(ABSENT_WAIT, function() absentCheck(id) end)
+    absentLater(ABSENT_WAIT, id)
 end
 
 -- R5: quests do hub seguido dispensadas agora (nomes e minutos que faltam).

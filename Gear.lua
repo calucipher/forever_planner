@@ -7,6 +7,25 @@ ns.Gear = Gear
 -- R3: custo em segundos por fonte (estimativa). Masmorra = DUNGEON_STEP_SECONDS da spec 039.
 Gear.COST = { quest = 600, cadeia = 600, masmorra = 900, vendedor = 300, ah = 300 }
 Gear.AHEAD = 3
+Gear.BELOW = 15 -- R1a: item desde L − 15 (o gabarito mantém o melhor do slot por até 15 níveis)
+Gear.CHAIN_DEPTH = 12 -- R1a: passos de cadeia (Zephras Isle tem 10)
+
+-- R1a: área da masmorra do chefe. A área do spawn ou a pai dela (interior da masmorra) e, sem spawn,
+-- a zona do NPC. isDungeon(área) e parentOf(área) vêm do adaptador.
+function Gear.BossArea(spawnAreas, zoneID, isDungeon, parentOf)
+    local function check(a)
+        if not a then return nil end
+        if isDungeon(a) then return a end
+        local p = parentOf(a)
+        if p and isDungeon(p) then return p end
+    end
+    for _, a in ipairs(spawnAreas or {}) do
+        local hit = check(a)
+        if hit then return hit end
+    end
+    if #(spawnAreas or {}) == 0 and zoneID and zoneID ~= 0 then return check(zoneID) end
+    return nil
+end
 
 function Gear.Cost(source, steps)
     local base = Gear.COST[source] or Gear.COST.quest

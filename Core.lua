@@ -79,6 +79,7 @@ FP.defaults = {
     lfgWhisper = "hi! {classe} {nivel} ({papel}) for {atividade}, room for one more?",
     lfgWhisperSolo = "hi! {classe} {nivel} ({papel}), want to group up for {atividade}?",
     lfgListComment = "{classe} {nivel} ({papel}) LF group", -- R15: comentário para se listar sozinho
+    lfgQuestText = "LFG {quest} - {classe} {nivel} ({papel})", -- spec 037, R19: botão LFG da quest no mapa
     lfgCallTTL = 600,          -- R6: chamado vira "sem resposta" depois de 10 min (ESTIMATIVA)
     lfgPrefill = true,          -- R12: false = plano B (texto para Ctrl+C, sem abrir o whisper)
     lfgRole = nil,              -- R8: papel escolhido no painel ("DPS", "Tank", "Healer")

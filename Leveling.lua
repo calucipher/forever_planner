@@ -96,6 +96,12 @@ local function nearestPoint(dist, from, points)
     return best, bestD
 end
 
+-- Spec 006, R13a: o ponto mais perto de `from`.
+function Leveling.NearestPointTo(points, from, dist) return nearestPoint(dist, from, points) end
+
+-- Spec 006, R13a: o objetivo avançou (falta menos que no passo anterior)?
+function Leveling.Progressed(before, now) return before ~= nil and now ~= nil and now < before end
+
 -- Agrupa pontos que estejam a até `radius` um do outro (ligação simples). Devolve listas de índices.
 function Leveling.Cluster(points, radius, dist)
     local parent = {}
@@ -466,6 +472,9 @@ function Leveling.SkipActive(skips, q, now)
 end
 
 -- Spec 059, R3: depois dos 30 s na parada "pegar": "nada", "esperar" (em combate) ou "dispensar".
+-- Spec 059, R3a: "está a até `limit`"; distância que não é número (parada mudou, sem posição) é falso.
+function Leveling.Within(d, limit) return type(d) == "number" and d <= limit end
+
 function Leveling.AbsentDecision(s)
     if not s.same or s.dialog or not s.near then return "nada" end
     if s.combat then return "esperar" end
@@ -741,6 +750,8 @@ function Leveling.MobTolerance(gearOffset, combatOffset, recentDeath)
     return tol
 end
 
+-- Spec 069, R3 (estimativa): em grupo, a morte de mob conta para todos e cada mob morre mais rápido.
+Leveling.GROUP_KILL_TIME, Leveling.GROUP_MOB_EXTRA = 0.6, 2
 local function workSeconds(o, p)
     local per
     if p.killCurve and p.playerLevel then -- spec 067, R6: tempo medido pela diferença de nível
@@ -749,6 +760,7 @@ local function workSeconds(o, p)
         local factor = p.playerLevel and Leveling.KillFactor(o.avgLevel, p.playerLevel) or 1
         per = (p.ttk + (p.downtime or 0)) * factor
     end
+    if p.group and o.shared then per = per * Leveling.GROUP_KILL_TIME end -- spec 069, R3
     return (o.kills or 0) * per + (o.objects or 0) * Leveling.OBJECT_SECONDS
 end
 
@@ -783,17 +795,18 @@ local function asideReason(q, p)
     -- Spec 025, R1: quest do log alta demais sai do circuito; a entrega pronta fica.
     if Leveling.TooHigh(q.qLevel, p.playerLevel, q.state) then return K("nível alto") end
     local high -- spec 030, R3: o objetivo mais alto decide; backAt = nível em que volta
+    local tol = (p.mobTolerance or Leveling.MAX_MOB_ABOVE) + (p.group and Leveling.GROUP_MOB_EXTRA or 0) -- spec 069, R2
     for _, o in ipairs(pending(q)) do
-        if Leveling.MobsTooHigh(o.avgLevel, p.playerLevel, q.state, p.mobTolerance) then high = max(high or 0, o.avgLevel) end
+        if Leveling.MobsTooHigh(o.avgLevel, p.playerLevel, q.state, tol) then high = max(high or 0, o.avgLevel) end
     end
-    if high then return K("mobs altos"), math.ceil(high - (p.mobTolerance or Leveling.MAX_MOB_ABOVE)) end -- spec 031, R6
-    if q.state ~= "entregar" then -- spec 030, R7a: objetivo só em lugar cercado de mob alto
+    if high then return K("mobs altos"), math.ceil(high - tol) end -- spec 031, R6
+    if q.state ~= "entregar" and not p.group then -- spec 030, R7a (em grupo, spec 069 R2, fica)
         for _, o in ipairs(pending(q)) do if o.danger then return K("área perigosa") end end
     end
     if q.dungeon then return q.group == "grupo" and K("masmorra (em grupo)") or "dungeon" end -- spec 054, R3
-    if q.elite and q.group ~= "grupo" then return "elite" end
-    -- Spec 067, R4: evento ou quest que já te matou duas vezes, sem a escolha "grupo"
-    if q.state ~= "entregar" and q.group ~= "grupo" then
+    if q.elite and q.group ~= "grupo" and not (p.group and q.group ~= "pular") then return "elite" end -- spec 069, R2
+    -- Spec 067, R4: evento ou quest que já te matou duas vezes, sem a escolha "grupo" (em grupo, spec 069, fica)
+    if q.state ~= "entregar" and q.group ~= "grupo" and not p.group then
         if q.event then return K("evento") end
         if Leveling.DeathRisky(q.deaths, q.deathLevel, p.playerLevel) then return K("te matou") end
     end
@@ -824,7 +837,7 @@ end
 
 -- Spec 067, R5a: a morte só conta para a parada se foi perto do alvo da seta.
 Leveling.DEATH_NEAR = 150
-function Leveling.DeathCounts(dist) return dist ~= nil and dist <= Leveling.DEATH_NEAR end
+function Leveling.DeathCounts(dist) return Leveling.Within(dist, Leveling.DEATH_NEAR) end
 
 -- Spec 067, R6: mediana do tempo por morte por diferença de nível (mob − você, de −6 a +3).
 Leveling.KILL_DIFF_MIN, Leveling.KILL_DIFF_MAX = -6, 3
@@ -923,6 +936,7 @@ function Leveling.MergeObjectives(quests)
                 merged[#merged + 1] = m
             end
             m.estimated = m.estimated or o.estimated or nil
+            if m.shared == nil then m.shared = o.kind == "kill" else m.shared = m.shared and o.kind == "kill" end -- spec 069, R3
             if o.avgLevel then m.avgLevel = max(m.avgLevel or o.avgLevel, o.avgLevel) end -- spec 030, R5
             for _, k in ipairs(o.after or {}) do m.after[#m.after + 1] = k end
             m.kills = max(m.kills, o.kills or 0)
@@ -1124,7 +1138,7 @@ function Leveling.BuildCircuit(quests, start, p, dist)
     local seconds, mobXP, xp, money, delta = Leveling.OVERHEAD * #kept + legs / (p.speed or 7), 0, 0, 0, 0
     for _, m in ipairs(merged) do
         seconds = seconds + workSeconds(m, p)
-        mobXP = mobXP + m.kills * m.mobXP
+        mobXP = mobXP + m.kills * m.mobXP / ((p.group and p.groupSize) or 1) -- spec 069, R3: XP de mob dividido
     end
     for _, e in ipairs(kept) do
         xp = xp + (e.quest.xp or 0)
@@ -1280,6 +1294,13 @@ function Leveling.TurnInAction(plan)
         if s.kind == "transporte" or s.kind == "lar" then return "viagem" end
     end
     return "seguir"
+end
+
+-- Spec 070, R1: clique numa zona. A zona onde o jogador está nunca vira viagem: mantém o que ele
+-- segue nela ou segue a rota da zona.
+function Leveling.TripAction(zone, here, followingHere)
+    if here == nil or zone ~= here then return "viagem" end
+    return followingHere and "manter" or "rota"
 end
 
 -- Spec 035, R16: XP/h efetivo de um hub. Hub com pouco XP no total acaba logo e rende menos.

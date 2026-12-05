@@ -348,6 +348,58 @@ local function hook()
     if browse:IsShown() then anchor(); frame:Show(); Panel.Refresh() end
 end
 
+-- R19 (emenda de 30/11/2026, pedido: "um botão LFG na aba de quests do mapa, para cada quest"): o texto
+-- com o nome da quest vai para a caixa de chat, no canal LookingForGroup se o jogador estiver nele. O
+-- jogador aperta Enter: o addon não manda mensagem sozinho (R12).
+function Panel.AnnounceQuest(questID)
+    if not questID then return end
+    local name = (C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(questID))
+        or (ns.Data.Q and ns.Data.Q.name(questID)) or tostring(questID)
+    local f = fields(nil); f.quest = name
+    local text = Lfg.Message(db().lfgQuestText or ns.FP.defaults.lfgQuestText, f)
+    local okC, id = try("GetChannelName", _G.GetChannelName, "LookingForGroup")
+    local util = _G.ChatFrameUtil
+    if not (util and util.OpenChat) then ns.FP.Print(text); return end
+    try("OpenChat", util.OpenChat, Lfg.ChannelPrefix(okC and id or nil) .. text)
+end
+
+-- R19a (emenda de 30/11/2026: "o botão ficou num lugar muito ruim" na linha da quest): o botão "LFG" fica no
+-- detalhe da quest, logo acima do botão Acompanhar (no mapa e na janela solta), sem mexer no layout da Blizzard.
+local function addDetailButton(details)
+    if not details or details.fpLfg then return details and details.fpLfg ~= nil end
+    -- R19b: no mapa, ao lado do Voltar (topo, área vazia); na janela solta, acima do Acompanhar
+    local back = details.BackFrame and details.BackFrame.BackButton
+    if not (back or details.TrackButton) then return false end
+    local b = CreateFrame("Button", nil, back and details.BackFrame or details, "UIPanelButtonTemplate")
+    b:SetSize(90, 22)
+    if back then b:SetPoint("LEFT", back, "RIGHT", 6, 0) else b:SetPoint("BOTTOMRIGHT", details.TrackButton, "TOPRIGHT", 0, 4) end
+    b:SetText("LFG")
+    b:SetScript("OnClick", function() Panel.AnnounceQuest(details.questID) end)
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(L["Procurar grupo para esta quest: abre o chat com o texto pronto; aperte Enter para mandar."], 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    details.fpLfg = b
+    return true
+end
+-- R19b (emenda de 30/11/2026, visto no jogo: o botão não aparecia): o painel de quests do mapa carrega
+-- depois do login (com o mapa); tenta de novo a cada addon da Blizzard carregado, até pôr nos dois.
+local function tryDetailButtons()
+    local okA, a = pcall(addDetailButton, _G.QuestMapFrame and _G.QuestMapFrame.DetailsFrame)
+    local okB, b = pcall(addDetailButton, _G.QuestLogPopupDetailFrame)
+    return okA and a and okB and b
+end
+do
+    local w = CreateFrame("Frame")
+    w:RegisterEvent("ADDON_LOADED")
+    w:RegisterEvent("PLAYER_LOGIN")
+    w:SetScript("OnEvent", function(self)
+        if tryDetailButtons() then self:UnregisterAllEvents() end
+    end)
+end
+
 -- /fp lfg: abre o painel solto (plano do T3 da spec).
 function Panel.Toggle()
     local f = frameOrBuild()

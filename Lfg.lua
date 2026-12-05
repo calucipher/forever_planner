@@ -6,7 +6,7 @@ ns = ns or {}
 local Lfg = {}
 ns.Lfg = Lfg
 
-local FIELDS = { "classe", "nivel", "papel", "atividade" }
+local FIELDS = { "classe", "nivel", "papel", "atividade", "quest" } -- quest: R19
 
 -- R1: troca os campos do texto. Campo vazio sai com os parênteses em volta e o espaço antes.
 function Lfg.Message(tpl, p)
@@ -21,6 +21,12 @@ function Lfg.Message(tpl, p)
         end
     end
     return out
+end
+
+-- R19: prefixo do canal LookingForGroup ("/4 ") se o jogador estiver nele; senão, nada.
+function Lfg.ChannelPrefix(id)
+    id = tonumber(id)
+    return (id and id > 0) and ("/" .. id .. " ") or ""
 end
 
 -- R2: 0 dentro da faixa sugerida; positivo se a atividade é alta demais; negativo se é baixa.

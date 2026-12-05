@@ -18,24 +18,25 @@ GG.SLOTS = {
 }
 local WEAPON, ARMOR = 2, 4
 local MAX_BOSS_NPCS = 2 -- item que cai de até 2 NPCs = loot de chefe (R1)
-local CHAIN_DEPTH = 5
 local BOE = 2 -- bindType do GetItemInfo
 
 local state = { result = nil, dirty = true, loading = 0, retries = 0 }
 function GG.Result() return state.result end
 
 -- R1 (cadeia): primeira quest não feita da cadeia que leva a q, e quantos passos até q.
-local function chainEntry(q, lvl, depth)
+-- seen: quest já visitada nesta busca (parecer 048-r1a: cadeia com ramos não repete a subida).
+local function chainEntry(q, lvl, depth, seen)
     local D = ns.Data
-    depth = depth or 1
-    if depth > CHAIN_DEPTH then return nil end
+    depth, seen = depth or 1, seen or {}
+    if depth > ns.Gear.CHAIN_DEPTH or seen[q] then return nil end
+    seen[q] = true -- R1a
     local pres = {}
     for _, p in ipairs(D.Q.preQuestGroup(q) or {}) do pres[#pres + 1] = p end
     for _, p in ipairs(D.Q.preQuestSingle(q) or {}) do pres[#pres + 1] = p end
     for _, p in ipairs(pres) do
         if not D.IsCompleted(p) then
             if D.IsEligible(p, lvl) then return p, depth + 1 end
-            local e, n = chainEntry(p, lvl, depth + 1)
+            local e, n = chainEntry(p, lvl, depth + 1, seen)
             if e then return e, n end
         end
     end
@@ -62,10 +63,14 @@ local function bossDungeon(item, areas)
     local D = ns.Data
     local npcs = D.I.npcDrops(item)
     if not npcs or #npcs == 0 or #npcs > MAX_BOSS_NPCS then return nil end
+    local function isDungeon(a) return areas[a] ~= nil end
+    local function parentOf(a) return D.subToParent and D.subToParent[a] end
     for _, npc in ipairs(npcs) do
-        for area in pairs(D.N.spawns(npc) or {}) do
-            if areas[area] then return areas[area], npc end
-        end
+        local list = {}
+        for area in pairs(D.N.spawns(npc) or {}) do list[#list + 1] = area end
+        table.sort(list)
+        local hit = ns.Gear.BossArea(list, D.N.zoneID and D.N.zoneID(npc), isDungeon, parentOf) -- R1a
+        if hit then return areas[hit], npc end
     end
     return nil
 end
@@ -114,7 +119,7 @@ local function candidates(lvl, yield)
         local cls = D.I.class(item)
         local req, exact
         if cls == WEAPON or cls == ARMOR then req, exact = reqLevel(item) end
-        if req and req <= lvl + ahead and req >= lvl - 10 then
+        if req and req <= lvl + ahead and req >= lvl - G.BELOW then -- R1a
             local sources = {}
             for _, q in ipairs(D.I.questRewards(item) or {}) do
                 if D.IsEligible(q, lvl + ahead) then

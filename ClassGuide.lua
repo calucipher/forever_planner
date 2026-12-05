@@ -19,22 +19,43 @@ end
 
 local function dataReady() return ns.Data.Q ~= nil and ns.Data.ready end
 
--- R2: lista visível, sem versões repetidas (fica a de quest giver mais perto).
+local function isGray(q, level)
+    return ns.Leveling.IsGrayQuest(ns.Data.Q.questLevel(q), level)
+end
+
+-- R9 (emenda de 02/12/2026): quest de classe que vale. Cinza só se a cadeia ensina feitiço que falta.
+function ClassGuide.Matters(q, level)
+    if not dataReady() then return true end
+    level = level or UnitLevel("player")
+    local def = classDef()
+    return M.ClassQuestMatters(q, isGray(q, level), def and def.questSpells, ns.Data.ChainNext, isKnown)
+end
+
+-- R2: lista visível, sem versões repetidas (fica a de quest giver mais perto). R9: sem a cinza que não vale.
 function ClassGuide.List(level)
     if not dataReady() then return {} end
     level = level or UnitLevel("player")
     local player = ns.Planner.PlayerPoint()
-    local visible = M.VisibleClassList(ns.Data.ClassQuests(level), level)
+    local worth = {}
+    for _, e in ipairs(ns.Data.ClassQuests(level)) do
+        if ClassGuide.Matters(e.q, level) then
+            e.gray = isGray(e.q, level)
+            local def = classDef()
+            e.teaches = M.TeachesMissing(e.q, def and def.questSpells, ns.Data.ChainNext, isKnown) -- R10
+            worth[#worth + 1] = e
+        end
+    end
+    local visible = M.VisibleClassList(worth, level)
     return M.DedupeByName(visible, function(e)
         return player and e.starter and ns.Planner.Distance(player, e.starter) or nil
     end)
 end
 
--- R3
+-- R3, com a ordem da R10
 function ClassGuide.Best()
     if not dataReady() then return nil end
     local zone = ns.Guide.ZoneMap(C_Map.GetBestMapForUnit("player"))
-    return M.Best(ClassGuide.List(), zone)
+    return M.Best(ClassGuide.List(), zone, function(e) return e.gray end)
 end
 
 function ClassGuide.Follow()

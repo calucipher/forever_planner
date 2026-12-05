@@ -65,7 +65,8 @@ local function wanted(q)
         for _, p in ipairs(ns.Data.Prerequisites(q) or {}) do
             if recent[p] then
                 -- R4: continuação por pré-requisito, se não for de grupo (masmorra ou elite fica com o jogador)
-                if not ns.Guide.GroupKindOf(q) then set[q] = true end -- spec 067, R3: evento também
+                local kind = ns.Guide.GroupKindOf(q) -- spec 067, R3: evento também
+                if not kind or (kind ~= "masmorra" and ns.Guide.GroupMode()) then set[q] = true end -- spec 069, R2a
                 break
             end
         end

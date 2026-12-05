@@ -283,12 +283,40 @@ function Milestones.UnlockedNow(entries, level)
     return out
 end
 
--- R3: a melhor para seguir: aberta, na zona atual primeiro, depois menor nível.
-function Milestones.Best(entries, zone)
+-- R9 (emenda de 02/12/2026): quest de classe vale se não é cinza, ou se ela ou um passo adiante
+-- (nextOf(q) -> lista) ensina um feitiço de questSpells que o personagem não conhece (isKnown).
+-- Classe sem tabela (questSpells nil) fica como antes: a quest cinza de classe vale.
+local MAX_CHAIN_STEPS = 40
+function Milestones.TeachesMissing(q, questSpells, nextOf, isKnown)
+    if not questSpells then return false end
+    local seen, queue, i = { [q] = true }, { q }, 1
+    while queue[i] and i <= MAX_CHAIN_STEPS do
+        local cur = queue[i]; i = i + 1
+        local spell = questSpells[cur]
+        if spell and not isKnown(spell) then return true end
+        for _, n in ipairs(nextOf(cur) or {}) do
+            if not seen[n] then seen[n] = true; queue[#queue + 1] = n end
+        end
+    end
+    return false
+end
+
+function Milestones.ClassQuestMatters(q, gray, questSpells, nextOf, isKnown)
+    if not gray or not questSpells then return true end
+    return Milestones.TeachesMissing(q, questSpells, nextOf, isKnown)
+end
+
+-- R3 com a ordem da R10 (emenda de 02/12/2026): aberta; a do log, a que ensina feitiço que falta
+-- (e.teaches), a que não é cinza (isGray(e)), a de nível mais alto e, no empate, a da zona atual.
+function Milestones.Best(entries, zone, isGray)
     local best, bestKey
     for _, e in ipairs(entries) do
         if isOpen(e) then
-            local key = (e.mapID == zone and 0 or 1) * 1000 + (e.level or e.req or 0)
+            local key = (e.status == K("no log") and 0 or 1) * 10000000
+                + (e.teaches and 0 or 1) * 1000000
+                + ((isGray and isGray(e)) and 1 or 0) * 100000
+                + (1000 - (e.level or e.req or 0)) * 10
+                + (e.mapID == zone and 0 or 1)
             if not bestKey or key < bestKey then best, bestKey = e, key end
         end
     end

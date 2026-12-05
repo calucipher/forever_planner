@@ -50,6 +50,15 @@ local function listUnavailable()
     if n == 0 then FP().Print(L["nenhuma quest marcada como indisponível."]) end
 end
 
+-- Spec 070, R5: a seta apontou errado; grava o alvo, o que é seguido e a nota no diário.
+local function arrowBad(note)
+    local t, g = ns.Gps.target or {}, db().guide
+    note = note and note:match("^%s*(.-)%s*$") or ""
+    local row = ns.Journal.Add("arrow_bad", t.mapID, t.x, t.y, t.title, g and g.hub, db().following,
+        ns.Guide.PlayerArea(), note ~= "" and note or nil)
+    FP().Print(row and L["seta errada anotada no diário; obrigado."] or L["o diário está desligado; nada foi anotado."])
+end
+
 local function listCaves()
     local n = 0
     for _, list in pairs(ns.Gps.LearnedCaves()) do
@@ -199,6 +208,18 @@ Commands.list = {
     { id = "grupo quests", label = K("Quests de grupo"), section = K("Rota"), kind = "lista", arg = "[limpar]",
         tip = K("Quests de elite ou masmorra do log e a escolha de cada uma (pular ou fazer em grupo); 'limpar' pergunta de novo (spec 054)"),
         run = function(rest) ns.Guide.PrintGroupQuests(rest) end },
+    { id = "grupo melhores", label = K("Melhores em grupo"), section = K("Grupo"), kind = "lista",
+        tip = K("Quests da zona que só valem em grupo: elite, evento, as que te mataram, área perigosa e mobs um pouco altos (spec 069)"),
+        run = function() ns.Guide.PrintGroupBest() end },
+    { id = "modo grupo", label = K("Modo grupo"), section = K("Rota"), kind = "liga",
+        tip = K("Em grupo, a rota traz elite, evento e área perigosa, e matar conta mais (spec 069)"),
+        state = function() return db().groupMode ~= false end,
+        run = function()
+            db().groupMode = db().groupMode == false
+            FP().Print(L["modo grupo:"], onOff(db().groupMode ~= false))
+            if ns.Guide then ns.Guide.Invalidate() end
+            FP().Fire("CHANGED")
+        end },
     { id = "rota zona", label = K("Rota da zona"), section = K("Rota"), kind = "liga",
         tip = K("Junta as quests de todos os hubs da zona numa rota só, sem ir e voltar entre hubs (spec 068)"),
         state = function() return db().zoneRoute ~= false end,
@@ -352,6 +373,9 @@ Commands.list = {
         state = function() return db().debugChat == true end },
     { id = "diag", label = K("Diagnóstico"), section = K("Registro"), kind = "lista",
         tip = K("Estado dos dados e do cálculo, para relatar problema"), run = function() ns.DebugTools.Diag() end },
+    { id = "setaerrada", label = K("Seta errada"), section = K("Registro"), kind = "acao", arg = "[nota]",
+        tip = K("Anota no diário para onde a seta aponta agora, o que você segue e a sua nota, para corrigir depois (spec 070)"),
+        run = function(rest) arrowBad(rest) end },
     { id = "cena", label = K("Gravar cena de voo"), section = K("Registro"), kind = "acao",
         tip = K("Grava a situação do último cálculo de ponto de voo para virar teste (spec 052); depois /reload"),
         run = function() ns.Guide.SaveScene() end },

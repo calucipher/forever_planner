@@ -281,6 +281,12 @@ function Util.ObjectiveTitle(label, object)
     return title
 end
 
+-- Spec 013, R8 (emenda de 02/12/2026): rótulo do objetivo com a nota curada da quest.
+function Util.NotedLabel(label, note)
+    if not note or note == "" then return label end
+    return tostring(label or "?") .. " · " .. note
+end
+
 -- Spec 023, R1: campo de quest com a correção curada por cima da QuestieDB.
 function Util.FixedQuestField(fixes, field, q, original)
     local fix = fixes and fixes[q]

@@ -481,18 +481,56 @@ end)
 ------------------------------------------------------------------------------------------
 -- Ações (R14, R17)
 ------------------------------------------------------------------------------------------
+-- Spec 070, R2: o hub seguido fica na zona atual? (a chave começa por "<mapID>:")
+local function followingIn(db, here)
+    local key = db.guide and db.guide.hub
+    local map = key and tonumber(tostring(key):match("^(%d+):"))
+    return map ~= nil and here ~= nil and ns.Guide.MapZone(map) == here, key
+end
+
+-- Nome do hub seguido: o guardado no Follow; senão, do ranking só se for da zona atual (já em cache;
+-- o de outro mapa custaria o cálculo inteiro no clique).
+local function followedName(db)
+    local g = db.guide
+    if not (g and g.hub) then return nil end
+    if g.name then return g.name end
+    local row = followingIn(db, ns.Guide.PlayerArea()) and ns.Guide.Find(g.hub)
+    return row and row.name or L["a rota anterior"]
+end
+
+-- Spec 070, R4: tira o hub e a quest seguidos; diz no chat o que saiu.
+local function dropFollowed(db)
+    local name = followedName(db)
+    local q = db.following
+    if not name and q then name = tostring(ns.Data.Q and ns.Data.Q.name(q) or q) end
+    db.guide, db.following, ns.Guide.current = nil, nil, nil
+    if name then ns.FP.Print(string.format(L["deixou de seguir: %s."], name)) end
+end
+
 function LevelGuide.FollowTrip(t)
     ns.FP.AfterCombat("levelTrip", function()
         local leg = ns.Travel.FirstLeg(t.plan)
         local zoneName = ns.Guide.AreaName(t.zone)
         local after = t.after or zoneName -- R20: na entrega, "entregar Quest"
         local db = ns.FP.db
+        if not t.questID then -- spec 070, R2: a zona onde o jogador está nunca vira viagem
+            local here = ns.Guide.PlayerArea()
+            local action = ns.Leveling.TripAction(t.zone, here, (followingIn(db, here)))
+            if action == "manter" then
+                ns.FP.Print(string.format(L["você já está em %s; a seta continua em %s."], zoneName, followedName(db)))
+                return
+            elseif action == "rota" then
+                dropFollowed(db) -- parecer 070: quest seguida ou hub de outra zona não somem calados
+                ns.Guide.FollowBest("best") -- como o "Recalcular rota": prefere a Rota da zona (spec 068)
+                return
+            end
+        end
         if leg and leg.kind == "esperar" then -- spec 056: esperar a pedra compensa mais que andar
             ns.FP.Print(leg.label .. L[" e use; ir a pé leva mais. Depois "] .. (t.questID and L["use /fp entregar de novo."] or (L["clique de novo em "] .. zoneName .. ".")))
             return
         end
         if leg and leg.kind == "lar" then
-            if t.questID then db.guide, db.following, ns.Guide.current = nil, nil, nil end -- parecer: o hub puxaria a seta
+            if t.questID then dropFollowed(db) end -- parecer: o hub puxaria a seta
             ns.FP.Print(L["use a pedra de lar ("] .. tostring(leg.label) .. L["); depois "] .. (t.questID and L["use /fp entregar de novo."] or (L["clique de novo em "] .. zoneName .. ".")))
             return
         end
@@ -508,8 +546,7 @@ function LevelGuide.FollowTrip(t)
         end
         if not mapID then ns.FP.Print(L["não achei o ponto do primeiro trecho da viagem."]); return end
         -- R17: o hub e a quest seguidos puxariam a seta de volta (como em Planner.Follow).
-        db.guide, db.following = nil, nil
-        ns.Guide.current = nil
+        dropFollowed(db)
         ns.Gps.SetTarget(mapID, x, y, title)
         ns.Guide.tripQuest = t.questID -- spec 058, R4: a entrega da viagem é do plano
         if leg and leg.kind == "voar" and leg.to then ns.Gps.taxiHint = leg.to.name end -- spec 057, R2
